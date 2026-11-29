@@ -1141,7 +1141,7 @@
 .end method
 
 .method public onCreateView(Landroid/view/LayoutInflater;Landroid/view/ViewGroup;Landroid/os/Bundle;)Landroid/view/View;
-    .locals 1
+    .locals 3
 
     .line 207
     iget-object p1, p0, Lcom/rigol/scope/NavigationBarFragment;->optionViewModel:Lcom/rigol/scope/viewmodels/OptionViewModel;
@@ -1189,6 +1189,27 @@
     move-result-object p1
 
     iput-object p1, p0, Lcom/rigol/scope/NavigationBarFragment;->binding:Lcom/rigol/scope/databinding/FragmentNavigationBarBinding;
+
+    # 初始化 DHO Actions 入口按钮
+    invoke-virtual {p1}, Lcom/rigol/scope/databinding/FragmentNavigationBarBinding;->getRoot()Landroid/view/View;
+
+    move-result-object v0
+
+    const v1, 0x7f0a0ba4
+
+    invoke-virtual {v0, v1}, Landroid/view/View;->findViewById(I)Landroid/view/View;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_dho
+
+    new-instance v1, Lcom/rigol/scope/-$$Lambda$NavigationBarFragment$DhoActionsClick;
+
+    invoke-direct {v1, p0}, Lcom/rigol/scope/-$$Lambda$NavigationBarFragment$DhoActionsClick;-><init>(Lcom/rigol/scope/NavigationBarFragment;)V
+
+    invoke-virtual {v0, v1}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    :cond_dho
 
     .line 214
     invoke-static {}, Lcom/rigol/scope/utilities/PopupViewManager;->getInstance()Lcom/rigol/scope/utilities/PopupViewManager;
@@ -1769,6 +1790,31 @@
     const-class v0, Lcom/rigol/scope/views/trigger/TriggerPopupView;
 
     invoke-static {p1, p2, v0}, Lcom/rigol/scope/utilities/ViewUtil;->addOutsideEnableClickRects([ILandroid/view/View;Ljava/lang/Class;)V
+
+    return-void
+.end method
+
+# ============ DHO Actions 入口 (MRISCOC) ============
+.method public dhoActionsOnClick(Landroid/view/View;)V
+    .locals 3
+
+    new-instance v0, Lcom/rigol/scope/views/DhoActionsPopupView;
+
+    invoke-direct {v0}, Lcom/rigol/scope/views/DhoActionsPopupView;-><init>()V
+
+    invoke-static {}, Lcom/rigol/scope/utilities/PopupViewManager;->getInstance()Lcom/rigol/scope/utilities/PopupViewManager;
+
+    move-result-object v1
+
+    const-class v2, Lcom/rigol/scope/views/DhoActionsPopupView;
+
+    invoke-virtual {v1, v2, v0}, Lcom/rigol/scope/utilities/PopupViewManager;->add(Ljava/lang/Class;Lcom/rigol/scope/views/baseview/BasePopupView;)V
+
+    invoke-static {}, Lcom/rigol/scope/utilities/PopupViewManager;->getInstance()Lcom/rigol/scope/utilities/PopupViewManager;
+
+    move-result-object v1
+
+    invoke-virtual {v1, v2}, Lcom/rigol/scope/utilities/PopupViewManager;->show(Ljava/lang/Class;)V
 
     return-void
 .end method

@@ -221,6 +221,12 @@
         <item name="android:layout_width">600.0dip</item>
         <item name="android:layout_height">400.0dip</item>
     </style>
+    <style name="App.PopupWindow.DhoActions" parent="@style/App.PopupWindow">
+        <item name="android:layout_width">340.0dip</item>
+        <item name="android:layout_height">260.0dip</item>
+        <item name="gravity">center</item>
+        <item name="isDropdown">false</item>
+    </style>
     <style name="App.PopupWindow.Common.Alert" parent="@style/App.PopupWindow.Common">
         <item name="android:layout_width">560.0dip</item>
         <item name="android:layout_height">270.0dip</item>
