@@ -1,5 +1,30 @@
 # AGENTS.md
 
+> # ⛔ 绝对禁止：不得改动设备系统分区
+>
+> **禁止对示波器的 `/system`、`/vendor`、`/boot` 等系统分区做任何写操作。**
+>
+> 具体禁止（不限于）：
+> - `mount -o rw,remount /system`
+> - 重命名 / 移动 / 删除 / 替换 `/system` 下任何文件
+>   （例如曾经错误地执行 `mv /system/app/Sparrow/Sparrow.apk xxx.disabled`）
+> - 修改 `/system/app`、`/system/framework`、`/system/lib64` 等内容
+> - 任何 `rm` / `mv` / `cp` / `chmod` 作用于系统分区
+>
+> **设备对 Agent 是只读的。** 允许的操作仅限于：
+> - 读取（`ls`、`cat`、`md5sum`、`pull`、`dumpsys`、`logcat` 等）
+> - 安装/卸载 `/data/app` 下的普通应用（`adb install` / `adb uninstall`）
+> - 修改 `/sdcard` 下的用户数据
+> - 点击/滑动等 UI 操作
+>
+> **遇到安装或签名冲突时，停下来向用户报告现象，由用户决定。**
+> 不要自作主张去改系统分区"解决"问题。
+>
+> 恢复现场也不能当作理由——从一开始就不该写。/system 是只读的，
+> 写操作本身可能因意外中断导致设备无法启动。
+
+---
+
 本仓库是 Rigol DHO800/900 系列示波器的 Sparrow 界面改装工程（apktool 反编译工程）。
 
 本文件记录**已验证的**工程约定、可复现操作步骤，以及踩过的坑。
@@ -456,6 +481,41 @@ POST https://api.github.com/repos/{owner}/{repo}/releases/{id}/assets?name=x.apk
 **解决**
 ```
 POST https://uploads.github.com/repos/{owner}/{repo}/releases/{id}/assets?name=x.apk
+```
+
+### 坑 11：安装报 SHARED_USER_INCOMPATIBLE 时误改系统分区
+
+**现象**
+```
+adb install xxx.apk
+Failure [INSTALL_FAILED_SHARED_USER_INCOMPATIBLE:
+  Package com.rigol.scope tried to change user android.uid.system]
+adb shell pm path com.rigol.scope
+package:/system/app/Sparrow/Sparrow.apk      ← 回退到了预装版
+adb shell pm uninstall com.rigol.scope
+Failure [DELETE_FAILED_INTERNAL_ERROR]        ← 预装版卸不掉
+```
+
+**原因** `pm uninstall` 删掉的是 `/data/app` 里的改装版。删完后
+`pm path` 自动回退到 `/system/app/Sparrow/Sparrow.apk`（原厂签名），
+于是我们的签名版本无法覆盖安装。
+
+**错误做法（已禁止）** 当时执行了
+`mv /system/app/Sparrow/Sparrow.apk Sparrow.apk.disabled` 去"禁用"预装版。
+这是对只读系统分区的写操作，违反本文件开头的绝对禁令。
+
+**正确做法**
+1. 现象上报给用户，不要动 `/system`
+2. 确认 `/data/app/com.rigol.scope-*` 是否真的已被删除
+3. 如果只是签名冲突，先 `adb uninstall` 清掉残留再装；
+   仍失败则交由用户决定，不自行处理系统分区
+
+**验证设备未被污染**
+```bash
+adb shell md5sum /system/app/Sparrow/Sparrow.apk
+# 应与首次备份一致，本机为 5b3532cf29602931a4626094264ecfbe
+adb shell mount | grep ' /system '
+# 应为 ro
 ```
 
 ---
