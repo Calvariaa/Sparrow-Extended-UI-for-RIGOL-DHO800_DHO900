@@ -83,30 +83,78 @@ apksigner sign --ks <keystore> --ks-pass pass:<pass> \
 adb install -r -g --user 0 out-signed.apk
 ```
 
-> ## ⚠️ 安装铁律：只覆盖，不卸载
+> ## 安装铁律：设备已装改装版后，只覆盖不卸载
 >
-> **更新版本时只用 `adb install -r`，绝对不要先 `adb uninstall`。**
->
-> 原因：`pm uninstall` 删掉的是 `/data/app` 里的改装版，
-> 系统随即回退到 `/system/app/Sparrow/Sparrow.apk`（预装版、原厂签名）。
-> 此后我们的签名版本再也装不进去：
-> ```
-> INSTALL_FAILED_SHARED_USER_INCOMPATIBLE:
->   Package com.rigol.scope tried to change user android.uid.system
-> ```
-> 而预装版又卸不掉（`DELETE_FAILED_INTERNAL_ERROR`），
-> 只能通过 `pm disable` 或手动处理，容易诱使人去动 `/system`（严格禁止）。
+> **一旦 `/data/app` 里装的是本项目签名（`dab017bf…`）的版本，
+> 此后每次更新一律直接覆盖安装：**
 >
 > ```bash
-> # 正确：直接覆盖
 > adb install -r -g --user 0 new.apk
->
-> # 错误：这会把设备卡进无法安装的状态
-> adb uninstall com.rigol.scope && adb install new.apk
 > ```
 >
-> 仅在包名/签名结构确实变更、必须全新安装时才卸载，
-> 且卸载前先确认 `/system` 侧的处理方案。
+> 不要再执行 `pm uninstall` / `adb uninstall` / `pm clear`。
+> 那几个步骤只在**首次安装**（设备还是原厂签名）时才需要，见 §3.1。
+>
+> 为什么不能卸：`pm uninstall` 删掉 `/data/app` 的改装版后，系统回退到
+> `/system/app/Sparrow/Sparrow.apk`（原厂签名），此时我们的签名版本
+> 报 `INSTALL_FAILED_SHARED_USER_INCOMPATIBLE` 装不进去，而预装版又
+> 卸不掉（`DELETE_FAILED_INTERNAL_ERROR`），只能回头重做 §3.1 的全套流程。
+>
+> 判断当前是哪种情况：
+> ```bash
+> adb shell pm path com.rigol.scope
+> # /data/app/...  → 已是改装版，直接覆盖
+> # /system/app/... → 还是预装版，需要走 §3.1
+> ```
+
+### 3.1 首次安装 / 从原厂签名切换（官方流程）
+
+设备上只有原厂签名的 `/system/app/Sparrow/Sparrow.apk` 时，
+必须先把预装包禁用，否则 `sharedUserId=android.uid.system` 冲突。
+
+```bat
+adb connect ###.###.###.###:55555
+adb root
+
+:: 停进程 + 清数据 + 卸载
+adb shell am force-stop com.rigol.launcher
+adb shell am force-stop com.rigol.scope
+adb shell pm clear com.rigol.scope
+adb shell pm uninstall com.rigol.scope
+adb shell pm uninstall --user 0 com.rigol.scope
+
+:: 安装
+adb install -g -r "Sparrow.apk"
+adb reboot
+```
+
+**若上一步报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE` 或
+`INSTALL_FAILED_SHARED_USER_INCOMPATIBLE`**，再执行：
+
+```bat
+adb shell
+su
+mount -o rw,remount /system
+mv /system/app/Sparrow/Sparrow.apk /system/app/Sparrow/Sparrow.apk.disabled
+rm -rf /data/app/com.rigol.scope-1
+sync
+reboot
+```
+
+重启后再 `adb install -g -r "Sparrow.apk"` 即可成功。
+
+**执行注意**
+- 这是本项目官方文档给出的唯一允许写 `/system` 的场景，
+  且只做「重命名」，不删除、不替换文件内容
+- 操作前先记录原始 md5，便于事后核验：
+  ```bash
+  adb shell md5sum /system/app/Sparrow/Sparrow.apk
+  # 应为 5b3532cf29602931a4626094264ecfbe
+  ```
+- 完成后把 `/system` 改回只读：`mount -o ro,remount /system`
+- `pm uninstall com.rigol.scope`（不带 `--user 0`）必然报
+  `DELETE_FAILED_INTERNAL_ERROR`，这是预期行为，继续执行下一条即可
+- 想彻底恢复原厂状态：把 `.disabled` 改回 `.apk` 后重启
 
 签名方案说明：`minSdkVersion=25`，Android 7.0+ 只认 v2+，
 `apksigner` 会自动跳过 v1，`--v1-signing-enabled true` 无效，属正常现象。
@@ -525,18 +573,24 @@ Failure [DELETE_FAILED_INTERNAL_ERROR]        ← 预装版卸不掉
 `pm path` 自动回退到 `/system/app/Sparrow/Sparrow.apk`（原厂签名），
 于是我们的签名版本无法覆盖安装。
 
-**错误做法（已禁止）** 当时执行了
-`mv /system/app/Sparrow/Sparrow.apk Sparrow.apk.disabled` 去"禁用"预装版。
-这是对只读系统分区的写操作，违反本文件开头的绝对禁令。
+**错误做法（已禁止）** 当时在**没有用户授权、也没有走官方流程**的情况下，
+自行执行了 `mv /system/app/Sparrow/Sparrow.apk Sparrow.apk.disabled`，
+并顺手 `mount -o rw,remount /system`。
+
+问题不在于「重命名预装包」这个动作本身——官方首装流程确实需要它（见 §3.1）。
+问题在于：**擅自对只读系统分区动手，且没有备份记录、没有事先报告。**
 
 **正确做法**
-1. 现象上报给用户，不要动 `/system`
-2. 确认 `/data/app/com.rigol.scope-*` 是否真的已被删除
-3. **不要再执行 `adb uninstall`** —— 那正是把设备卡进这个状态的原因
-   （见 §3「安装铁律：只覆盖，不卸载」）
-4. 若 `/data/app` 已空、只剩 `/system` 预装版，交由用户决定处理方式
-   （可选 `pm disable-user`，不写系统分区）
-5. 任何时候都不自行处理系统分区
+1. 先判断是哪种情况：
+   ```bash
+   adb shell pm path com.rigol.scope
+   ```
+   - `/data/app/...` → 已是改装版，直接 `adb install -r -g --user 0`，**不要卸载**
+   - `/system/app/...` → 回退到预装版，需要走 §3.1 完整流程
+2. 若需要禁用预装包，**先向用户报告并取得同意**
+3. 操作前记录 `md5sum /system/app/Sparrow/Sparrow.apk` 作为回滚依据
+4. 严格照 §3.1 的命令执行，完成后 `mount -o ro,remount /system`
+5. 任何时候都不删除、不替换系统分区内的文件内容
 
 **验证设备未被污染**
 ```bash
