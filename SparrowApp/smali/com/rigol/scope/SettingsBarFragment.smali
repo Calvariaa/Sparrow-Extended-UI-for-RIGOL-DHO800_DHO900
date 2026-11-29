@@ -1970,5 +1970,12 @@
 
     invoke-static {p1, p2, v0}, Lcom/rigol/scope/utilities/ViewUtil;->addOutsideEnableClickRects([ILandroid/view/View;Ljava/lang/Class;)V
 
+    # 启动时按已保存状态恢复 D/G 区可见性
+    invoke-virtual {p0}, Lcom/rigol/scope/SettingsBarFragment;->getContext()Landroid/content/Context;
+
+    move-result-object v0
+
+    invoke-static {v0}, Lcom/rigol/scope/utilities/DhoTogglePrefs;->applyBar(Landroid/content/Context;)V
+
     return-void
 .end method

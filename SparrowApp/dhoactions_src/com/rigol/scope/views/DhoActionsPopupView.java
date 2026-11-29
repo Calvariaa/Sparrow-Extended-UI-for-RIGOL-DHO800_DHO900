@@ -44,7 +44,7 @@ public class DhoActionsPopupView extends BasePopupView implements View.OnClickLi
         if (rootView == null) {
             return;
         }
-        LinearLayout container = rootView.findViewById(0x7f0a0ba7);
+        LinearLayout container = rootView.findViewById(0x7f0a0ba8);
         if (container == null) {
             return;
         }

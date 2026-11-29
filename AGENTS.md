@@ -83,6 +83,31 @@ apksigner sign --ks <keystore> --ks-pass pass:<pass> \
 adb install -r -g --user 0 out-signed.apk
 ```
 
+> ## ⚠️ 安装铁律：只覆盖，不卸载
+>
+> **更新版本时只用 `adb install -r`，绝对不要先 `adb uninstall`。**
+>
+> 原因：`pm uninstall` 删掉的是 `/data/app` 里的改装版，
+> 系统随即回退到 `/system/app/Sparrow/Sparrow.apk`（预装版、原厂签名）。
+> 此后我们的签名版本再也装不进去：
+> ```
+> INSTALL_FAILED_SHARED_USER_INCOMPATIBLE:
+>   Package com.rigol.scope tried to change user android.uid.system
+> ```
+> 而预装版又卸不掉（`DELETE_FAILED_INTERNAL_ERROR`），
+> 只能通过 `pm disable` 或手动处理，容易诱使人去动 `/system`（严格禁止）。
+>
+> ```bash
+> # 正确：直接覆盖
+> adb install -r -g --user 0 new.apk
+>
+> # 错误：这会把设备卡进无法安装的状态
+> adb uninstall com.rigol.scope && adb install new.apk
+> ```
+>
+> 仅在包名/签名结构确实变更、必须全新安装时才卸载，
+> 且卸载前先确认 `/system` 侧的处理方案。
+
 签名方案说明：`minSdkVersion=25`，Android 7.0+ 只认 v2+，
 `apksigner` 会自动跳过 v1，`--v1-signing-enabled true` 无效，属正常现象。
 
@@ -507,8 +532,11 @@ Failure [DELETE_FAILED_INTERNAL_ERROR]        ← 预装版卸不掉
 **正确做法**
 1. 现象上报给用户，不要动 `/system`
 2. 确认 `/data/app/com.rigol.scope-*` 是否真的已被删除
-3. 如果只是签名冲突，先 `adb uninstall` 清掉残留再装；
-   仍失败则交由用户决定，不自行处理系统分区
+3. **不要再执行 `adb uninstall`** —— 那正是把设备卡进这个状态的原因
+   （见 §3「安装铁律：只覆盖，不卸载」）
+4. 若 `/data/app` 已空、只剩 `/system` 预装版，交由用户决定处理方式
+   （可选 `pm disable-user`，不写系统分区）
+5. 任何时候都不自行处理系统分区
 
 **验证设备未被污染**
 ```bash
